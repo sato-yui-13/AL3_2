@@ -1,0 +1,267 @@
+#pragma once
+#include "KamataEngine.h"
+#include "MapChipField.h"
+#include "Math.h"
+#include "UpDate.h"
+#include"Trap.h"
+#include <algorithm>
+#include <cassert>
+#include <numbers>
+
+class MapChipField;
+
+using namespace KamataEngine;
+
+// 02_10 21枚目
+class Enemy;
+class Boss;
+class FallingBlock;
+
+class Player 
+{
+public:
+	// 左右
+	enum class LRDirection 
+	{
+		kRight,
+		kLeft,
+	};
+
+	// 角 02_07スライド16枚目
+	enum Corner 
+	{ 
+		kRightBottom, kLeftBottom, kRightTop, kLeftTop, kNumCorner 
+	};
+
+	/// <summary>
+	/// 初期化
+	/// </summary>
+	void Initialize(Model* model_, Camera* camera_, const Vector3& position);
+
+	/// <summary>
+	/// 更新
+	/// </summary>
+	void Update();
+
+	/// <summary>
+	/// 描画
+	/// </summary>
+	void Draw();
+
+	// getter(02_06スライド11枚目で追加)
+	const WorldTransform& GetWorldTransform() const 
+	{ 
+		return worldTransform_; 
+	}
+
+	// 02_06スライド28枚目で追加
+	const Vector3& GetVelocity() const 
+	{ 
+		return velocity_; 
+	}
+
+	// 02_07 スライド4枚目
+	void SetMapChipField(MapChipField* mapChipField) 
+	{ 
+		mapChipField_ = mapChipField; 
+	}
+
+	// 02_10 10枚目 ワールド座標を取得
+	Vector3 GetWorldPosition();
+
+	// AABBを取得
+	AABB GetAABB();
+
+	// 02_10 21枚目 衝突応答
+	//void OnCollision(Enemy* enemy);
+	void OnCollision(Boss* boss);
+	void OnCollision(const FallingBlock* FallingBlock);
+	void OnCollision(const Trap* trap);
+	// 02_12 11枚目 デスフラグ
+	bool IsDead() const 
+	{ 
+		return isDead_; 
+	}
+
+	// ふるまい
+	enum class Behavior 
+	{
+		kUnknown = -1, // 無効な状態
+		kRoot,
+		kAttack,
+
+	};
+
+	// 攻撃フェーズ
+	enum class AttackPhase 
+	{
+		kUnknown = -1, // 無効な状態
+		kAnticipation, // 予備の動作
+		kAction,       // 前進の動作
+		kRecovery,     // 余韻の動作
+	};
+
+
+	// 通常行動初期化
+	void BehaviorRootInitialize();
+
+	// 通常行動更新
+	void BehaviorRootUpdate();
+
+	// 攻擊行動初期化
+	void BehaviorAttackInitialize();
+
+	// 攻撃行動更新
+	void BehaviorAttackUpdate();
+
+	// 予備動作
+	static inline const uint32_t kAnticipationTime = 8;
+	// 前進動作の時間
+	static inline const uint32_t kActionTime = 5;
+	// 余韻動作の時間
+	static inline const uint32_t kRecoveryTime = 12;
+	Model* modelAttack = nullptr;
+	WorldTransform worldTransformAttack;
+	Behavior behavior_ = Behavior::kRoot;
+	// 次の振るまいリクエスト
+	Behavior behaviorRequest_ = Behavior::kUnknown;
+
+
+
+	void Damage();              // 敵に当たったとき呼ぶ
+	bool IsInvincible() const { return isInvincible_; }
+
+
+	void AnimateTurn();
+	bool IsAttack();
+	// 攻撃フェーズ
+	AttackPhase attackPhase = AttackPhase::kUnknown;
+	AttackPhase attackPhaseRequest = AttackPhase::kUnknown;
+
+
+
+
+private:
+
+	bool isInvincible_ = false;
+	int invincibleTimer_ = 0;
+
+
+	// ワールド変換データ
+	WorldTransform worldTransform_;
+
+	// モデル
+	Model* model_ = nullptr;
+
+	Camera* camera_ = nullptr;
+
+	UpDate* upDate = nullptr;
+
+	Vector3 velocity_ = {};
+
+	// 02_05  フレームごとの加速度
+	static inline const float kAcceleration = 0.1f;
+
+	// 02_05 顔の向き
+	LRDirection lrDirection_ = LRDirection::kRight;
+
+	// 02_05 非入力時の摩擦係数
+	static inline const float kAttenuation = 0.05f;
+
+	// 速度制限
+	//  02_05 最高速度
+	static inline const float kLimitRunSpeed = 0.3f;
+
+	// 旋回開始時の角度
+	float turnFirstRotationY_ = 0.0f;
+
+	// 旋回タイマー
+	float turnTimer_ = 0.0f;
+
+	// 旋回時間<秒>
+	static inline const float kTimeTurn = 0.3f;
+
+	// 接地状態フラグ
+	bool onGround_ = true;
+
+	// 02_05 ジャンプ定数もろもろ
+
+	// ジャンプ初速(上方向)
+	static inline const float kJumpAcceleration = 20.0f;
+
+	// 重力加速度(下方向)
+	static inline const float kGravityAcceleration = 0.98f;
+
+	// 最大落下速度(下方向)
+	static inline const float kLimitFallSpeed = 0.5f;
+
+	// 02_07 マップチップによるフィールド
+	MapChipField* mapChipField_ = nullptr;
+
+	// キャラクターの当たり判定サイズ
+	static inline const float kWidth = 0.8f;
+	static inline const float kHeight = 0.8f;
+
+	// 02_07スライド34枚目
+	static inline const float kBlank = 0.04f;
+
+	// 着地時の速度減算衰率
+	static inline const float kAttenuationLanding = 0.0f;
+
+	// 02_08スライド21枚目 微小な数値
+	static inline const float kGroundSearchHeight = 0.06f;
+
+	// 02_08スライド27枚目 着地時の速度減衰率
+	static inline const float kAttenuationWall = 0.2f;
+
+	void InputMove();
+
+	// マップチップとの当たり判定情報
+	// 02_07 スライド12枚目
+	struct CollisionMapInfo 
+	{
+		// 天井衝突フラグ
+		bool ceiling = false;
+		// 着地フラグ
+		bool landing = false;
+		// 壁接触フラグ
+		bool hitWall = false;
+		// 移動量
+		Vector3 move;
+	};
+
+	// 02_07 スライド13枚目
+	void CheckMapCollision(CollisionMapInfo& info);
+
+	// 02_07 スライド14枚目
+	void CheckMapCollisionUp(CollisionMapInfo& info);
+	void CheckMapCollisionDown(CollisionMapInfo& info);
+	void CheckMapCollisionRight(CollisionMapInfo& info);
+	void CheckMapCollisionLeft(CollisionMapInfo& info);
+
+	// 02_07 スライド17枚目
+	Vector3 CornerPosition(const Vector3& center, Corner corner);
+
+	// 02_08スライド14枚目 設置状態の切り替え処理
+	void UpdateOnGround(const CollisionMapInfo& info);
+
+	// 02_08 スライド27枚目 壁接触している場合の処理
+	void UpdateOnWall(const CollisionMapInfo& info);
+
+	// 02_12 11枚目 デスフラグ
+	bool isDead_ = false;
+
+	// 攻撃ギミックの媒介変数
+	uint32_t attackParameter = 0;
+
+
+	//BGM
+	uint32_t BGMHandle = 0;
+	uint32_t voiceHandle_ = 0;
+
+
+	//BGM
+	uint32_t playerHandle = 0;
+	uint32_t playerHitSE = 0;
+
+};
